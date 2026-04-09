@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manajer Tugas & PR - Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            transition: background-color 0.3s ease;
+        }
+        .theme-blue { --main-color: #2563eb; background-color: #f8fafc; }
+        .theme-purple { --main-color: #7c3aed; background-color: #faf5ff; }
+        .theme-pink { --main-color: #db2777; background-color: #fff1f2; }
+        .theme-green { --main-color: #059669; background-color: #f0fdf4; }
+
+        .btn-primary { background-color: var(--main-color); color: white; }
+        .text-primary { color: var(--main-color); }
+        
+        .glass { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px); }
+        .task-card { transition: all 0.2s ease; }
+    </style>
+</head>
+<body class="theme-blue min-h-screen pb-12" id="appBody">
+
+    <!-- Auth Section (Login/Register) -->
+    <div id="authContainer" class="fixed inset-0 z-[100] glass flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl p-8 border border-slate-100">
+            <div class="text-center mb-8">
+                <h2 class="text-3xl font-bold text-slate-800" id="authTitle">Halo! 👋</h2>
+                <p class="text-slate-500 mt-2" id="authSubtitle">Masuk dengan nama & password.</p>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Username (Nama)</label>
+                    <input type="text" id="authUsername" placeholder="Contoh: budisatria" class="w-full px-4 py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1">Password</label>
+                    <input type="password" id="authPassword" placeholder="******" class="w-full px-4 py-3 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-blue-500 transition">
+                </div>
+                <button onclick="handleAuth()" id="authBtn" class="w-full py-4 rounded-xl bg-blue-600 text-white font-bold text-lg shadow-lg hover:opacity-90 transition">Masuk Sekarang</button>
+            </div>
+
+            <p class="text-center mt-6 text-slate-600">
+                <span id="authToggleText">Belum punya akun?</span>
+                <button onclick="toggleAuthMode()" id="authToggleBtn" class="text-blue-600 font-bold hover:underline ml-1">Daftar</button>
+            </p>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div id="mainContent" class="hidden opacity-0 transition-opacity duration-500">
+        <nav class="sticky top-0 z-50 glass border-b border-slate-200 px-4 py-3 mb-6">
+            <div class="max-w-4xl mx-auto flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">📚</span>
+                    <h1 class="text-lg font-bold text-slate-800" id="userTitle">Daftar PR</h1>
+                </div>
+                
+                <div class="flex items-center gap-3">
+                    <div class="relative group">
+                        <button class="p-2 rounded-full hover:bg-slate-100 transition">
+                            <svg class="w-6 h-6 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path></svg>
+                        </button>
+                        <div class="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-slate-100 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all p-2">
+                            <p class="text-xs font-bold text-slate-400 px-3 py-2 uppercase tracking-tighter">Pengaturan Tema</p>
+                            <button onclick="setTheme('theme-blue')" class="w-full flex items-center gap-3 p-2 hover:bg-slate-50 rounded-xl">
+                                <div class="w-4 h-4 rounded-full bg-blue-500"></div> <span class="text-sm">Biru</span>
+                            </button>
+                            <button onclick="setTheme('theme-purple')" class="w-full flex items-center gap-3 p-2 hover:bg-slate-50 rounded-xl">
+                                <div class="w-4 h-4 rounded-full bg-purple-500"></div> <span class="text-sm">Ungu</span>
+                            </button>
+                            <button onclick="setTheme('theme-pink')" class="w-full flex items-center gap-3 p-2 hover:bg-slate-50 rounded-xl">
+                                <div class="w-4 h-4 rounded-full bg-pink-500"></div> <span class="text-sm">Pink</span>
+                            </button>
+                            <button onclick="setTheme('theme-green')" class="w-full flex items-center gap-3 p-2 hover:bg-slate-50 rounded-xl">
+                                <div class="w-4 h-4 rounded-full bg-emerald-500"></div> <span class="text-sm">Hijau</span>
+                            </button>
+                            <hr class="my-2 border-slate-100">
+                            <button onclick="logout()" class="w-full flex items-center gap-3 p-2 text-red-500 hover:bg-red-50 rounded-xl font-bold">Keluar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <div class="max-w-2xl mx-auto px-4">
+            <div class="bg-white rounded-3xl shadow-sm p-6 mb-8 border border-slate-200">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <input type="text" id="taskInput" placeholder="PR apa hari ini?" class="px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none">
+                    <input type="date" id="dateInput" class="px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <button onclick="addTask()" class="w-full py-3 btn-primary rounded-xl font-bold shadow-md hover:opacity-90 transition">Tambah Jadwal</button>
+            </div>
+
+            <div id="taskList" class="space-y-4"></div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'pr-app-v2';
+
+        let isLoginMode = true;
+        let userData = null;
+
+        function toggleAuthMode() {
+            isLoginMode = !isLoginMode;
+            document.getElementById('authTitle').innerText = isLoginMode ? 'Halo Lagi! 👋' : 'Daftar Baru 🚀';
+            document.getElementById('authBtn').innerText = isLoginMode ? 'Masuk Sekarang' : 'Buat Akun';
+            document.getElementById('authToggleBtn').innerText = isLoginMode ? 'Daftar' : 'Masuk';
+        }
+
+        async function handleAuth() {
+            const username = document.getElementById('authUsername').value.trim().toLowerCase();
+            const password = document.getElementById('authPassword').value;
+
+            if (!username || !password) {
+                alert("Isi nama dan password dulu ya!");
+                return;
+            }
+
+            // Path Firestore untuk User (Rule 1)
+            const userRef = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('accounts').doc(username);
+
+            try {
+                // Login Anonymously dulu agar bisa akses Firestore (Rule 3)
+                if (!auth.currentUser) {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await auth.signInWithCustomToken(__initial_auth_token);
+                    } else {
+                        await auth.signInAnonymously();
+                    }
+                }
+
+                const doc = await userRef.get();
+
+                if (isLoginMode) {
+                    if (doc.exists && doc.data().password === password) {
+                        loginSuccess(doc.data());
+                    } else {
+                        alert("Nama atau Password salah!");
+                    }
+                } else {
+                    if (doc.exists) {
+                        alert("Nama ini sudah dipakai orang lain!");
+                    } else {
+                        const newAccount = { username, password, name: username, createdAt: Date.now() };
+                        await userRef.set(newAccount);
+                        alert("Pendaftaran berhasil! Silakan masuk.");
+                        toggleAuthMode();
+                    }
+                }
+            } catch (err) {
+                alert("Gagal terhubung ke database. Coba lagi.");
+            }
+        }
+
+        function loginSuccess(data) {
+            userData = data;
+            localStorage.setItem('savedUser', JSON.stringify(data));
+            document.getElementById('authContainer').classList.add('hidden');
+            document.getElementById('mainContent').classList.remove('hidden');
+            document.getElementById('mainContent').style.opacity = '1';
+            document.getElementById('userTitle').innerText = `Daftar PR (${data.username.toUpperCase()})`;
+            loadTasks();
+        }
+
+        function logout() {
+            localStorage.removeItem('savedUser');
+            window.location.reload();
+        }
+
+        function setTheme(theme) {
+            document.getElementById('appBody').className = `${theme} min-h-screen pb-12`;
+            localStorage.setItem('userTheme', theme);
+        }
+
+        async function addTask() {
+            const text = document.getElementById('taskInput').value;
+            const date = document.getElementById('dateInput').value;
+            if (!text || !date) return;
+
+            const taskCol = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('tasks_' + userData.username);
+            await taskCol.add({ text, dueDate: date, completed: false, createdAt: Date.now() });
+            
+            document.getElementById('taskInput').value = '';
+            document.getElementById('dateInput').value = '';
+        }
+
+        async function toggleTask(id, status) {
+            const taskDoc = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('tasks_' + userData.username).doc(id);
+            await taskDoc.update({ completed: !status });
+        }
+
+        async function deleteTask(id) {
+            const taskDoc = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('tasks_' + userData.username).doc(id);
+            await taskDoc.delete();
+        }
+
+        function loadTasks() {
+            const taskCol = db.collection('artifacts').doc(appId).collection('public').doc('data').collection('tasks_' + userData.username);
+            taskCol.onSnapshot(snapshot => {
+                const tasks = [];
+                snapshot.forEach(doc => tasks.push({ id: doc.id, ...doc.data() }));
+                renderTasks(tasks);
+            }, () => {});
+        }
+
+        function renderTasks(tasks) {
+            const list = document.getElementById('taskList');
+            list.innerHTML = '';
+            
+            // Sortir: Belum selesai di atas (Rule 2: sorting di memori)
+            tasks.sort((a, b) => a.completed - b.completed || b.createdAt - a.createdAt);
+
+            tasks.forEach(task => {
+                const card = document.createElement('div');
+                card.className = `task-card bg-white p-5 rounded-3xl border-l-8 shadow-sm flex items-center justify-between border-slate-200 ${task.completed ? 'border-green-500' : 'border-red-500'}`;
+                card.innerHTML = `
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2">
+                            <h3 class="font-bold ${task.completed ? 'line-through text-slate-400' : 'text-slate-800'}">${task.text}</h3>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${task.completed ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">
+                                ${task.completed ? 'Selesai' : 'Belum Dikerjakan'}
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1">Hingga: ${task.dueDate}</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="toggleTask('${task.id}', ${task.completed})" class="p-2 bg-slate-100 rounded-full hover:bg-green-100 text-green-600 transition">
+                            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"></path></svg>
+                        </button>
+                        <button onclick="deleteTask('${task.id}')" class="p-2 text-slate-300 hover:text-red-500 transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        // Auto-login if session exists
+        window.onload = () => {
+            const saved = localStorage.getItem('savedUser');
+            if (saved) loginSuccess(JSON.parse(saved));
+            const theme = localStorage.getItem('userTheme');
+            if (theme) setTheme(theme);
+        };
+    </script>
+</body>
+</html>
